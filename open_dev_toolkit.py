@@ -7,6 +7,7 @@ import json
 import sys
 import re
 from contextlib import nullcontext
+from itertools import chain
 from pathlib import Path
 
 
@@ -29,7 +30,12 @@ def format_json(args):
 
 def convert_csv(args):
     with text_input(args.file, newline="", encoding="utf-8-sig") as stream:
-        reader = csv.reader(stream, delimiter=args.delimiter, strict=True)
+        lines = stream
+        if args.file == "-":
+            # Remove the BOM before the CSV reader interprets header quotes.
+            first_line = next(stream, "").removeprefix("\ufeff")
+            lines = chain((first_line,), stream) if first_line else stream
+        reader = csv.reader(lines, delimiter=args.delimiter, strict=True)
         try:
             headers = next(reader, [])
             if not headers or any(not header.strip() for header in headers):

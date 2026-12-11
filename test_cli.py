@@ -121,6 +121,30 @@ class CliTests(unittest.TestCase):
             [{"name": "Ava", "code": "007", "note": "hello; world"}],
         )
 
+    def test_csv_stdin_strips_a_single_leading_bom(self):
+        source = "\ufeffname;code\nAva;007\n"
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout),
+            [{"name": "Ava", "code": "007"}],
+        )
+
+    def test_csv_stdin_bom_keeps_quoted_multiline_fields(self):
+        source = '\ufeffname;note\nAva;"hello;\nworld"\n'
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout),
+            [{"name": "Ava", "note": "hello;\nworld"}],
+        )
+
+    def test_csv_stdin_bom_before_quoted_header(self):
+        source = '\ufeff"full;name";code\nAva;007\n'
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [{"full;name": "Ava", "code": "007"}])
+
     def test_csv_selects_columns_in_requested_order(self):
         source = "id,name,city\n1,Sam,Pune\n2,Riya,Mumbai\n"
         result = cli(

@@ -53,7 +53,7 @@ py -3 -m unittest -v
 | `line-endings` | Count LF, CRLF, and CR line endings in a file | `python -m open_dev_toolkit line-endings notes.txt` |
 | `json-get` | JSON Pointer lookup from a file | `python -m open_dev_toolkit json-get config.json "/users/0/name"` |
 
-`json-format`, `csv-to-json`, and `text-stats` read UTF-8 text. Pass `-` as the filename to read from standard input. A UTF-8 byte-order mark at the start of a CSV file is accepted and dropped. Text counts include whitespace and normalize CRLF and CR line endings when reading files.
+`json-format`, `csv-to-json`, and `text-stats` read UTF-8 text. Pass `-` as the filename to read from standard input. A UTF-8 byte-order mark at the start of a CSV file or of CSV piped through standard input is accepted and dropped. Text counts include whitespace and normalize CRLF and CR line endings when reading files.
 
 Pass `--sort-keys` to `json-format` to sort object keys, including nested keys, in either output style. Without the flag, object keys keep their input order. Array elements always keep their input order.
 
