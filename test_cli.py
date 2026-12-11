@@ -121,6 +121,21 @@ class CliTests(unittest.TestCase):
             [{"name": "Ava", "code": "007", "note": "hello; world"}],
         )
 
+    def test_csv_rejects_invalid_delimiters(self):
+        for delimiter in ("", "::", '"', "\n", "\r"):
+            with self.subTest(delimiter=repr(delimiter)):
+                result = cli(
+                    "csv-to-json",
+                    "-",
+                    "--delimiter",
+                    delimiter,
+                    input_text="name\nAva\n",
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("delimiter must be one character", result.stderr)
+                self.assertIn("other than a newline or quote", result.stderr)
+
     def test_csv_selects_columns_in_requested_order(self):
         source = "id,name,city\n1,Sam,Pune\n2,Riya,Mumbai\n"
         result = cli(
