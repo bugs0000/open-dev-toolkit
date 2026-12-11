@@ -32,6 +32,10 @@ def convert_csv(args):
         reader = csv.reader(stream, delimiter=args.delimiter, strict=True)
         try:
             headers = next(reader, [])
+            # stdin is borrowed as-is, so utf-8-sig cannot strip its BOM.
+            # Strip one leading BOM from the first header to match file input.
+            if headers:
+                headers[0] = headers[0].removeprefix("\ufeff")
             if not headers or any(not header.strip() for header in headers):
                 raise ValueError("CSV requires a header row with nonblank names")
             if len(headers) != len(set(headers)):
