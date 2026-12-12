@@ -136,6 +136,30 @@ class CliTests(unittest.TestCase):
                 self.assertIn("delimiter must be one character", result.stderr)
                 self.assertIn("other than a newline or quote", result.stderr)
 
+    def test_csv_stdin_strips_a_single_leading_bom(self):
+        source = "\ufeffname;code\nAva;007\n"
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout),
+            [{"name": "Ava", "code": "007"}],
+        )
+
+    def test_csv_stdin_bom_keeps_quoted_multiline_fields(self):
+        source = '\ufeffname;note\nAva;"hello;\nworld"\n'
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout),
+            [{"name": "Ava", "note": "hello;\nworld"}],
+        )
+
+    def test_csv_stdin_bom_before_quoted_header(self):
+        source = '\ufeff"full;name";code\nAva;007\n'
+        result = cli("csv-to-json", "-", "--delimiter", ";", input_text=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [{"full;name": "Ava", "code": "007"}])
+
     def test_csv_selects_columns_in_requested_order(self):
         source = "id,name,city\n1,Sam,Pune\n2,Riya,Mumbai\n"
         result = cli(
@@ -357,6 +381,66 @@ class CliTests(unittest.TestCase):
         self.assertEqual([i for i, ch in enumerate(decoded) if ch == '"'], [9, 12])
         self.assertEqual(records[0]["neighbor"], "keep")
         
+    def test_json_get_extracts_values(self):
+        document = {
+            "users": ["Rahul", "Amit"],
+            "a/b": 100,
+            "m~n": 200,
+            "": {"name": "Devansh"}
+        }
+
+        cases = [
+            ("", document),
+            ("/users", ["Rahul", "Amit"]),
+            ("/users/0", "Rahul"),
+            ("/users/1", "Amit"),
+            ("/a~1b", 100),
+            ("/m~0n", 200),
+            ("/", {"name": "Devansh"}),
+            ("//name", "Devansh")
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "document.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+
+            for pointer, expected in cases:
+                with self.subTest(pointer=pointer):
+                    result = cli("json-get", path, pointer)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout), expected)
+
+
+    def test_json_get_rejects_invalid_pointers(self):
+        document = {
+            "users": ["Rahul", "Amit"],
+            "a/b": 100
+        }
+
+        invalid_pointers = [
+            "/missing",
+            "/users/-1",
+            "/users/01",
+            "/users/+1",
+            "/users/10",
+            "/users/abc",
+            "/users/-",
+            "/users/0/name",
+            "/a~2b",
+            "/a~",
+            "users/0"
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "document.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+
+            for pointer in invalid_pointers:
+                with self.subTest(pointer=pointer):
+                    result = cli("json-get", path, pointer)
+                    self.assertNotEqual(result.returncode, 0)
+
+
     def test_jsonl_to_json_valid_input(self):
         source = '{"id": 1, "name": "Alice"}\n{"id": 2, "name": "Bob"}\n'
         result = cli("jsonl-to-json", "-", input_text=source)
